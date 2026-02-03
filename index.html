@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Will you be my Valentine?</title>
+  <style>
+    :root{
+      --bg:#fff0f6;
+      --card:#fff;
+      --accent:#c9184a;
+      --muted:#6b6b6b;
+    }
+    html,body{height:100%;margin:0;font-family:'Playfair Display',Georgia,'Times New Roman',serif}
+    body{background:linear-gradient(180deg,#ffeef0 0%, #fff0f6 100%);display:flex;align-items:center;justify-content:center;padding:20px}
+
+    .stage{position:relative;width:min(900px,95vw);height:min(600px,86vh);background:radial-gradient(circle at 10% 10%, rgba(255,255,255,0.6), transparent 10%),var(--bg);border-radius:20px;box-shadow:0 10px 30px rgba(0,0,0,0.12);overflow:hidden;display:flex;align-items:center;justify-content:center}
+
+    .card{width:min(680px,92%);background:var(--card);border-radius:16px;padding:28px;box-shadow:0 8px 20px rgba(255,77,109,0.08);text-align:center;position:relative}
+
+    h1{margin:0 0 8px;font-size:28px;color:var(--accent);letter-spacing:0.2px}
+    p.lead{margin:0 0 20px;color:var(--muted);font-size:15px}
+
+    .buttons{display:flex;gap:18px;justify-content:center;align-items:center;margin-top:24px}
+    button.btn{padding:12px 22px;border-radius:12px;border:0;font-weight:700;cursor:pointer;font-size:15px;box-shadow:0 6px 18px rgba(0,0,0,0.06)}
+    button.yes{background:linear-gradient(90deg,var(--accent),#ff6f94);color:white}
+    button.no{background:#fff;border:2px solid #ffd6de;color:var(--accent);position:relative}
+
+    button.no.moving{transition:transform 0.28s ease;}
+
+    /* overlay when yes clicked */
+    .overlay{position:absolute;inset:0;background:rgba(0,0,0,0.52);display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .28s}
+    .overlay.show{opacity:1;pointer-events:auto}
+    .modal{background:linear-gradient(180deg,#fff 0,#fff7f9 100%);padding:32px;border-radius:14px;max-width:720px;width:92%;text-align:left;box-shadow:0 20px 40px rgba(0,0,0,0.25);transform:translateY(8px)}
+    .modal h2{color:var(--accent);margin-top:0}
+    .message{font-size:16px;color:#333;line-height:1.45;margin-bottom:16px}
+    .typewriter{font-family:Georgia, 'Times New Roman', serif;font-size:18px;color:#222}
+
+    /* heart animation */
+    .hearts{position:absolute;left:12px;bottom:12px;pointer-events:none}
+    .heart{width:18px;height:18px;background:var(--accent);display:inline-block;margin:6px;border-radius:50%;position:relative;transform:scale(0);opacity:0}
+    .heart::before,.heart::after{content:"";position:absolute;width:18px;height:18px;background:var(--accent);border-radius:50%}
+    .heart::before{left:-9px}
+    .heart::after{top:-9px}
+
+    /* small footer note */
+    .foot{margin-top:18px;color:#7b7b7b;font-size:13px}
+
+    @media (max-width:520px){h1{font-size:22px}}
+  </style>
+</head>
+<body>
+  <div class="stage" id="stage">
+    <canvas id="confetti" style="position:absolute;inset:0;pointer-events:none;z-index:5"></canvas>
+
+    <div class="card" role="main" aria-labelledby="title">
+      <h1 id="title">My Dearest Puja,<br/>Will you be my Valentine?</h1>
+      <p class="lead">This little corner of the internet is just for you — made with all my heart.</p>
+
+      <div class="buttons" id="buttons">
+        <button class="btn yes" id="yesBtn" aria-label="Yes, I'll be your Valentine">Yes 💕</button>
+        <button class="btn no" id="noBtn" aria-label="No, I won't" style="position:relative;">No 😅</button>
+      </div>
+
+      <p class="foot">Tip: try to click "No" — it doesn't like being chosen 😄</p>
+    </div>
+
+    <div class="overlay" id="overlay">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <h2 id="modalTitle">Puja, My Love 💖</h2>
+        <p class="message">From the moment you came into my life, everything felt calmer, warmer, and more meaningful.</p>
+        <div class="typewriter" id="typewriter"></div>
+        <div style="text-align:right;margin-top:12px"><button class="btn yes" id="closeBtn">Close</button></div>
+      </div>
+    </div>
+
+    <div class="hearts" id="hearts" aria-hidden>
+      <!-- decorative hearts will be cloned -->
+    </div>
+  </div>
+
+  <script>
+    // ---- Utility: random integer ----
+    const rnd = (n, m) => Math.floor(Math.random()*(m-n+1))+n;
+
+    const noBtn = document.getElementById('noBtn');
+    const stage = document.getElementById('stage');
+    const buttonsWrap = document.getElementById('buttons');
+    const yesBtn = document.getElementById('yesBtn');
+    const overlay = document.getElementById('overlay');
+    const closeBtn = document.getElementById('closeBtn');
+    const typewriterEl = document.getElementById('typewriter');
+    const confettiCanvas = document.getElementById('confetti');
+
+    // Make the stage a bounding area for the moving No button
+    function moveNoButton() {
+      const pad = 12; // avoid touching edges
+      const stageRect = stage.getBoundingClientRect();
+      const btnRect = noBtn.getBoundingClientRect();
+
+      // compute available area inside stage
+      const maxLeft = stageRect.width - btnRect.width - pad;
+      const maxTop = stageRect.height - btnRect.height - pad;
+
+      // pick a random position
+      const left = rnd(pad, Math.max(pad, Math.floor(maxLeft)));
+      const top = rnd(pad, Math.max(pad, Math.floor(maxTop)));
+
+      // set position relative to stage
+      noBtn.style.position = 'absolute';
+      noBtn.style.left = left + 'px';
+      noBtn.style.top = top + 'px';
+      noBtn.classList.add('moving');
+
+      // temporarily make it non-focusable and unclickable
+      noBtn.setAttribute('aria-hidden','true');
+      noBtn.setAttribute('tabindex','-1');
+
+      // after move animation allow it to be targetable again (but keep moving behavior)
+      setTimeout(()=>{
+        noBtn.classList.remove('moving');
+        noBtn.removeAttribute('aria-hidden');
+        noBtn.removeAttribute('tabindex');
+      },300);
+    }
+
+    // On hover or touch, move the No button
+    noBtn.addEventListener('mouseenter', moveNoButton);
+    noBtn.addEventListener('touchstart', (e)=>{e.preventDefault(); moveNoButton();}, {passive:false});
+
+    // Also add playful jiggling when trying to click rapidly
+    noBtn.addEventListener('click', (e)=>{
+      // It should be hard to click; move it instead
+      e.preventDefault(); moveNoButton();
+    });
+
+    // Keep No button moving occasionally so it stays playful
+    let idleTimer = null;
+    function startIdleMover(){
+      stopIdleMover();
+      idleTimer = setInterval(()=>{ if (Math.random()<0.5) moveNoButton(); }, 3000+rnd(0,4000));
+    }
+    function stopIdleMover(){ if(idleTimer) clearInterval(idleTimer); }
+    startIdleMover();
+
+    // Ensure the No button doesn't block Yes button on small screens
+    function layoutAdjust(){
+      // reset absolute positioning on very small widths to keep layout sane
+      if (window.innerWidth < 420){
+        noBtn.style.position='static';
+        noBtn.style.left=''; noBtn.style.top='';
+      }
+    }
+    window.addEventListener('resize', layoutAdjust);
+    layoutAdjust();
+
+    // ---- Yes button: reveal overlay, confetti, animated hearts, and typed message ----
+    function showOverlay(){
+      overlay.classList.add('show');
+      startConfetti();
+      spawnHearts();
+      startTypewriter();
+    }
+    yesBtn.addEventListener('click', showOverlay);
+    closeBtn.addEventListener('click', ()=>{
+      overlay.classList.remove('show');
+      stopConfetti();
+      clearHearts();
+      stopTypewriter();
+    });
+
+    // ---- Typewriter ----
+    const fullText = `Puja, every day with you feels like a quiet miracle. Your smile steadies me, your presence feels like home, and loving you is the most natural thing I have ever known. I promise to walk beside you, to choose you, and to love you — not just today, but every day that follows.
+
+With all my heart,
+Suparno ❤️`;
+    let typIdx = 0; let typInterval = null;
+    function startTypewriter(){ typewriterEl.textContent=''; typIdx=0; typInterval = setInterval(()=>{ if(typIdx<fullText.length) { typewriterEl.textContent += fullText[typIdx++]; } else { clearInterval(typInterval);} }, 28); }
+    function stopTypewriter(){ if(typInterval) clearInterval(typInterval); }
+
+    // ---- Simple confetti system ----
+    let confettiCtx = confettiCanvas.getContext('2d');
+    let confettiPieces = [];
+    let confettiLoop = null;
+
+    function resizeCanvas(){ confettiCanvas.width = stage.clientWidth; confettiCanvas.height = stage.clientHeight; }
+    window.addEventListener('resize', resizeCanvas); resizeCanvas();
+
+    function startConfetti(){
+      confettiPieces = [];
+      const colors = ['#ff4d6d','#ffd166','#ffd1e8','#ff9aa2','#ff6f94'];
+      for(let i=0;i<120;i++){
+        confettiPieces.push({x:Math.random()*confettiCanvas.width, y:Math.random()*-confettiCanvas.height, w:6+Math.random()*10, h:6+Math.random()*14, vx:-1+Math.random()*2, vy:1+Math.random()*3, rot:Math.random()*360, color: colors[Math.floor(Math.random()*colors.length)]});
+      }
+      if(confettiLoop) cancelAnimationFrame(confettiLoop);
+      (function loop(){
+        confettiCtx.clearRect(0,0,confettiCanvas.width,confettiCanvas.height);
+        confettiPieces.forEach(p=>{
+          p.x += p.vx; p.y += p.vy; p.rot += p.vx*4;
+          confettiCtx.save();
+          confettiCtx.translate(p.x,p.y);
+          confettiCtx.rotate(p.rot*Math.PI/180);
+          confettiCtx.fillStyle = p.color;
+          confettiCtx.fillRect(-p.w/2,-p.h/2,p.w,p.h);
+          confettiCtx.restore();
+          if(p.y>confettiCanvas.height+30) { p.y = -20; p.x = Math.random()*confettiCanvas.width; }
+        });
+        confettiLoop = requestAnimationFrame(loop);
+      })();
+    }
+    function stopConfetti(){ if(confettiLoop) cancelAnimationFrame(confettiLoop); confettiCtx.clearRect(0,0,confettiCanvas.width,confettiCanvas.height); }
+
+    // ---- Hearts animation (small floating hearts) ----
+    const heartsWrap = document.getElementById('hearts');
+    let heartsInterval = null;
+    function spawnHearts(){
+      clearHearts();
+      for(let i=0;i<8;i++){
+        const h = document.createElement('div'); h.className='heart';
+        heartsWrap.appendChild(h);
+        (function animateHeart(el, delay){
+          el.style.left = (20 + i*40) + 'px';
+          setTimeout(()=>{
+            el.animate([{transform:'translateY(0) scale(0)', opacity:0},{transform:'translateY(-160px) scale(1)', opacity:1},{transform:'translateY(-300px) scale(.6)', opacity:0}], {duration:2800+Math.random()*1200, iterations:1, easing:'ease-out'});
+            el.style.transform='scale(1)';
+          }, delay);
+        })(h, i*180);
+      }
+      // spawn more periodically
+      heartsInterval = setInterval(()=>{ const h = document.createElement('div'); h.className='heart'; heartsWrap.appendChild(h); setTimeout(()=>{ h.animate([{transform:'translateY(0) scale(0)', opacity:0},{transform:'translateY(-260px) scale(1)', opacity:1},{transform:'translateY(-420px) scale(.6)', opacity:0}], {duration:3000+Math.random()*1200, iterations:1, easing:'ease-out'}); },40); setTimeout(()=>{ h.remove(); },4200); }, 700);
+    }
+    function clearHearts(){ if(heartsInterval) clearInterval(heartsInterval); heartsWrap.innerHTML=''; }
+
+    // ---- small safety: stop moving No button when overlay is open ----
+    const observer = new MutationObserver(muts=>{
+      muts.forEach(m=>{
+        if (overlay.classList && overlay.classList.contains('show')){ stopIdleMover(); noBtn.style.pointerEvents='none'; } else { startIdleMover(); noBtn.style.pointerEvents='auto'; }
+      });
+    });
+    observer.observe(overlay, {attributes:true, attributeFilter:['class']});
+
+    // initial playful move so the user sees behaviour
+    setTimeout(()=>{ moveNoButton(); },1200);
+
+    // ---- Accessibility: keyboard trigger for Yes button via Enter when focused ----
+    yesBtn.addEventListener('keydown', (e)=>{ if(e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showOverlay(); } });
+
+    // ---- Customization helper (for you) ----    
+    // If you want to change name/text, edit the <h1 id="title"> and the fullText const above.
+  </script>
+</body>
+</html>
